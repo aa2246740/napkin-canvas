@@ -12,8 +12,9 @@ test "serve defaults and folders" {
         assert deck.port == 0
         let config = server_config(deck)?
         let folder = canonical("examples/demo-deck")?
-        assert folder.starts_with("/") && folder.ends_with("/examples/demo-deck")
-        assert config.workspace_dir == .Some(folder.clone()) && config.data_dir == std.path.join(folder, ".canvas-data")
+        // `/...` on Unix, `D:/...` on Windows. Either way it is the demo deck, from the root.
+        assert already_absolute(folder) && folder.ends_with("/examples/demo-deck")
+        assert config.workspace_dir == .Some(folder.clone()) && config.data_dir == join_under(folder, ".canvas-data")
         assert config.default_project == "demo"
 
         assert server_config(ServeArgs { data_dir: .Some("/tmp/canvas") })?.data_dir == "/tmp/canvas"

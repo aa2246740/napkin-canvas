@@ -70,7 +70,7 @@ fn FileNet.load_file(mut n: FileNet, url: str) -> Option<Vec<u8>> needs { std.sy
             return .None
         }
     }
-    let real: str = std.sys.Fs.resolve(path) catch { _ => path.clone() }
+    let real = local_path(std.sys.Fs.resolve(path) catch { _ => path.clone() })
     if !n.loaded_files.contains(real) { n.loaded_files.push(real) }
     .Some(bytes)
 }
@@ -81,6 +81,18 @@ priv fn short_url(url: str) -> str {
 }
 
 priv fn slash_path(path: str) -> str { path.replace("\\", "/") }
+
+/// `path` as local files are compared. On Windows `\` becomes `/`. A backslash is a name elsewhere.
+pub fn local_path(path: str) -> str {
+    if std.os.target() is .Windows { path.replace("\\", "/") } else { path.clone() }
+}
+
+/// The same local file. On Windows the letters of a drive do not matter, and `\` matches `/`.
+pub fn same_local(a: str, b: str) -> bool {
+    let left = local_path(a)
+    let right = local_path(b)
+    if std.os.target() is .Windows { left.eq_ignore_ascii_case(right) } else { left == right }
+}
 
 priv fn drive_path(path: str) -> bool {
     path.len() >= 2 && std.text.is_ascii_alpha(path.byte(0)) && path.byte(1) == ':' && (path.len() == 2 || path.byte(2) == '/')

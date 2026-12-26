@@ -44,7 +44,7 @@ fn opening(args: OpenArgs) -> Opening needs { std.sys.Env, std.sys.Fs, std.sys.F
         }
     }
     out.board = .Some(OpenBoard {
-        data_dir: absolute(data_dir ?? std.path.join(workspace, model.DATA_DIR_NAME)),
+        data_dir: absolute(data_dir ?? join_under(workspace, model.DATA_DIR_NAME)),
         workspace_dir: workspace,
         project,
     })

@@ -1,14 +1,38 @@
 /// Paths the commands are given.
 namespace napkin
 
-fn file_name(path: str) -> str { (try std.path.file_name(path)).ok() ?? path.clone() }
+fn file_name(path: str) -> str {
+    let flat = if std.os.target() is .Windows { path.replace("\\", "/") } else { path.clone() }
+    let end = flat.len()
+    while end > 1 && flat.byte(end - 1) == '/' { end -= 1 }
+    let at = end
+    while at > 0 && flat.byte(at - 1) != '/' { at -= 1 }
+    let name = flat[at..end].clone()
+    if name.is_empty() || name == "." || name == ".." { return path.clone() }
+    if name.len() == 2 && name.byte(1) == ':' && std.text.is_ascii_alpha(name.byte(0)) { return path.clone() }
+    name
+}
+
+/// On Windows `\` becomes `/`. A backslash is a name on Linux and macOS.
+priv fn slash_form(path: str) -> str {
+    if std.os.target() is .Windows { path.replace("\\", "/") } else { path.clone() }
+}
+
+/// `child` under `base`, with `/` between them. An absolute `child` stands alone.
+fn join_under(base: str, child: str) -> str {
+    if already_absolute(child) || base.is_empty() { return slash_form(child) }
+    let out = slash_form(base)
+    if !out.is_empty() && !out.ends_with("/") { out.push("/") }
+    out.push(slash_form(child))
+    out
+}
 
 /// `path` from the root with links followed. It must exist.
 fn canonical(path: str) -> str needs { std.sys.Fs, sk.Lib } fails { std.sys.IoError } {
-    if real_path(path) is .Some(found) { return found }
+    if real_path(path) is .Some(found) { return slash_form(found) }
     // Asked again for the reason.
     if path.is_empty() { fail std.sys.IoError { kind: .NotFound, path: "" } }
-    let found = std.sys.Fs.resolve(path)?
+    let found = slash_form(std.sys.Fs.resolve(path)?)
     let _ = std.sys.Fs.stat(found)?
     fail std.sys.IoError { kind: .NotDir, path: path.clone() }
 }
