@@ -66,6 +66,10 @@ test "text helpers match Rust's" {
     assert file_stem("/a/b.tar.gz") == "b.tar"
     assert parent_path("/a") == .Some("/")
     assert parent_path("/").is_none()
+    assert parent_path("C:/board/a.html") == .Some("C:/board")
+    assert parent_path("C:/board") == .Some("C:/")
+    assert json_text("C:\\Users\\a") == "C:\\\\Users\\\\a"
+    if std.os.target() is .Windows { assert join_path("C:\\board", "a.html") == "C:/board/a.html" }
     assert strip_base("/a//b/./c", "/a/b/") == .Some("c")
     assert strip_base("/ab/c", "/a").is_none()
 }

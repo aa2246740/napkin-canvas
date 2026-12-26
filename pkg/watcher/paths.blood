@@ -34,11 +34,11 @@ fn is_absolute_path(path: str) -> bool {
 }
 
 fn join_path(base: str, child: str) -> str {
-    if is_absolute_path(child) || base.is_empty() { return child.clone() }
+    if is_absolute_path(child) || base.is_empty() { return normalize_path(child) }
     let out: str = base.clone()
     if !out.ends_with("/") && !out.ends_with("\\") { out.push("/") }
     out.push(child)
-    out
+    normalize_path(out)
 }
 
 /// Resolves `.` and `..` without touching the filesystem. A drive stays `C:/...` and a share `//server/...`.

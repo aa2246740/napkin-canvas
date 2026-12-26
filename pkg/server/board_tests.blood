@@ -153,7 +153,7 @@ fn play_show(h: Harness) needs { PlayServices } fails { Trouble } {
     assert h.get("/media/deck/missing.png")?.status == 404
 
     // A sequence after a card: chained arrows plus one from the source.
-    let seq = h.ok("show", "", "{'sequence':true,'after':'1A','items':[{'path':'01-cover.html'},{'path':'${h.workspace}/02-next.html'}]}")?
+    let seq = h.ok("show", "", "{'sequence':true,'after':'1A','items':[{'path':'01-cover.html'},{'path':'${json_text("${h.workspace}/02-next.html")}'}]}")?
     assert seq.count("cards") == 2
     assert seq.at("cards.0.code") == "3A"
     let board = h.board()?

@@ -566,6 +566,8 @@ test "a framed page is part of the artboard around it" {
 }
 
 test "a drive, a share and a backslash are absolute, and one folder does not contain the next" {
+    assert join_path("C:\\board", "a.html") == "C:/board/a.html"
+    assert join_path("C:\\board\\", "sub\\a.html") == "C:/board/sub/a.html"
     assert is_absolute_path("C:\\board\\a.html") && is_absolute_path("C:/board/a.html") && is_absolute_path("\\\\server\\share\\a.html")
     assert !is_absolute_path("board/a.html") && !is_absolute_path("C:relative")
     assert normalize_path("C:\\board\\sub\\..\\a.html") == "C:/board/a.html"

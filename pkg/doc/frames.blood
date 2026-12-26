@@ -424,6 +424,13 @@ priv fn windows_shaped(path: str) -> bool {
     path.len() >= 2 && std.text.is_ascii_alpha(path.byte(0)) && path.byte(1) == ':'
 }
 
+/// `C:`, `C:\` or `C:/`: the whole disk, which is not a frame sandbox. `C:` exists on Windows
+/// (it is that drive's current directory), so it must be rejected before `resolve`.
+priv fn bare_drive(path: str) -> bool {
+    if path.len() < 2 || !std.text.is_ascii_alpha(path.byte(0)) || path.byte(1) != ':' { return false }
+    path.len() == 2 || (path.len() == 3 && (path.byte(2) == '/' || path.byte(2) == '\\'))
+}
+
 /// The real path of the nearest folder above `path` that exists.
 priv fn real_folder(path: str) -> str needs { std.sys.Fs } {
     // A drive or a backslash is not a POSIX relative name. `resolve` would hang it under the
@@ -434,10 +441,10 @@ priv fn real_folder(path: str) -> str needs { std.sys.Fs } {
         let cut = if shaped { last_sep(at) } else { at.rfind("/") ?? 0 }
         if cut == 0 { break }
         at = at[0..cut].clone()
-        if at == "" { break }
+        if at == "" || bare_drive(at) { return "" }
         let real: str = std.sys.Fs.resolve(at) catch { _ => "" }
         if real == "" { continue }
-        if real == "/" || real == "\\" { return "" }
+        if real == "/" || real == "\\" || bare_drive(real) { return "" }
         if shaped {
             let dir = false
             try {
