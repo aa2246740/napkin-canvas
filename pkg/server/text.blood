@@ -161,29 +161,66 @@ priv fn order_key(x: f64) -> u64 {
 
 // ----- paths ----------------------------------------------------------------------------
 
-priv fn join_path(base: str, child: str) -> str {
-    if child.starts_with("/") || base.is_empty() { return child.clone() }
-    if base.ends_with("/") { "$base$child" } else { "$base/$child" }
+priv fn is_sep(b: u8) -> bool { b == '/' || b == '\\' }
+
+priv enum RootKind { Relative, Slash, Drive, Unc }
+
+priv fn root_kind(path: str) -> RootKind {
+    if path.len() >= 2 && is_sep(path.byte(0)) && is_sep(path.byte(1)) && (path.byte(0) == '\\' || std.os.target() is .Windows) { return .Unc }
+    if path.len() >= 2 && std.text.is_ascii_alpha(path.byte(0)) && path.byte(1) == ':' && (path.len() == 2 || is_sep(path.byte(2))) { return .Drive }
+    if path.len() > 0 && is_sep(path.byte(0)) { return .Slash }
+    .Relative
 }
 
-/// The parts between slashes; `.` is kept only at the start of a relative path.
+priv fn same_root(a: RootKind, b: RootKind) -> bool {
+    match a {
+        .Relative => b is .Relative
+        .Slash => b is .Slash
+        .Drive => b is .Drive
+        .Unc => b is .Unc
+    }
+}
+
+priv fn join_path(base: str, child: str) -> str {
+    if !(root_kind(child) is .Relative) || base.is_empty() { return child.clone() }
+    if base.ends_with("/") || base.ends_with("\\") { "$base$child" } else { "$base/$child" }
+}
+
+/// The parts between slashes; `.` is kept only at the start of a relative path. `\` separates too.
 priv fn path_parts(path: str) -> Vec<str> {
     let out: Vec<str> = []
+    let at: u64 = 0
+    let kind = root_kind(path)
+    if kind is .Drive {
+        out.push(path[0..2].clone())
+        at = 2
+    } else if kind is .Unc {
+        at = 2
+    }
     let first = true
-    for part in path.split("/") {
-        if !part.is_empty() && (part != "." || (first && !path.starts_with("/"))) { out.push(part.clone()) }
+    while at <= path.len() {
+        let start = at
+        while at < path.len() && !is_sep(path.byte(at)) { at += 1 }
+        let part = path[start..at].clone()
+        if !part.is_empty() && (part != "." || (first && kind is .Relative)) { out.push(part) }
         first = false
+        if at >= path.len() { break }
+        at += 1
     }
     out
 }
 
-/// `path` below `base`, compared part by part.
+priv fn part_eq(a: str, b: str) -> bool {
+    if std.os.target() is .Windows { a.eq_ignore_ascii_case(b) } else { a == b }
+}
+
+/// `path` below `base`, compared part by part. On Windows the letters of a drive do not matter.
 priv fn strip_base(path: str, base: str) -> Option<str> {
-    if path.starts_with("/") != base.starts_with("/") { return .None }
+    if !same_root(root_kind(path), root_kind(base)) { return .None }
     let parts = path_parts(path)
     let head = path_parts(base)
     if head.len() > parts.len() { return .None }
-    for i in 0..head.len() { if head[i] != parts[i] { return .None } }
+    for i in 0..head.len() { if !part_eq(head[i], parts[i]) { return .None } }
     .Some(std.text.join(parts.slice(head.len(), parts.len()), "/"))
 }
 
@@ -193,15 +230,24 @@ priv fn file_name(path: str) -> Option<str> {
     let parts = path_parts(path)
     if parts.is_empty() { return .None }
     let last: str = parts[parts.len() - 1].clone()
-    if last == ".." || last == "." { .None } else { .Some(last) }
+    if last == ".." || last == "." { return .None }
+    let kind = root_kind(path)
+    if kind is .Drive && parts.len() == 1 { return .None }
+    .Some(last)
 }
 
-/// The folder a path is in; nothing for `/` and the empty path.
+/// The folder a path is in; nothing for `/`, `C:\` and the empty path.
 priv fn parent_path(path: str) -> Option<str> {
+    let kind = root_kind(path)
     let parts = path_parts(path)
     if parts.is_empty() { return .None }
     let head = std.text.join(parts.slice(0, parts.len() - 1), "/")
-    .Some(if path.starts_with("/") { "/$head" } else { head })
+    match kind {
+        .Slash => .Some("/$head")
+        .Drive => if parts.len() <= 1 { .None } else if parts.len() == 2 { .Some("${parts[0]}\\") } else { .Some(head) }
+        .Unc => if parts.len() <= 2 { .None } else { .Some("//$head") }
+        .Relative => .Some(head)
+    }
 }
 
 priv fn last_dot(name: str) -> Option<u64> {

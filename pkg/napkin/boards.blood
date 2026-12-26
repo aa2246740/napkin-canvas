@@ -7,7 +7,7 @@ const SCAN_DEPTH: u64 = 8
 /// The board on the list that `name` means: a bare name (no folders in it) matching one board's
 /// folder name, whatever the case. `.None` when no board has that name.
 fn board_named(known: Vec<model.BoardRecord>, name: str) -> Option<model.BoardRecord>
-    needs { std.sys.Env, std.sys.Fs, Sys }
+    needs { std.sys.Env, std.sys.Fs, sk.Lib }
     fails { Failure }
 {
     if name.starts_with("/") { return .None }
@@ -70,7 +70,7 @@ fn boards_report(boards: Vec<model.BoardSummary>, list_file: str, now_ms: u64) -
 
 /// What was asked to be done to the list, in words.
 fn change_boards(list: model.BoardList, args: BoardsArgs) -> Vec<str>
-    needs { std.sys.Env, std.sys.Fs, std.sys.FsSys, Sys }
+    needs { std.sys.Env, std.sys.Fs, std.sys.FsSys, sk.Lib }
     fails { Failure, std.sys.IoError }
 {
     let done: Vec<str> = []
@@ -110,7 +110,7 @@ fn change_boards(list: model.BoardList, args: BoardsArgs) -> Vec<str>
 }
 
 fn run_boards(args: BoardsArgs)
-    needs { std.sys.Env, std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.sys.Clock, Sys }
+    needs { std.sys.Env, std.sys.Fs, std.sys.FsSys, std.sys.Stdio, std.sys.Clock, sk.Lib }
     fails { Failure }
 {
     let list = model.BoardList.for_user()

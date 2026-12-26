@@ -1,7 +1,7 @@
 namespace napkin
 
 test "open finds the folder, its data and the theme" {
-    provide { std.sys.Host, std.sys.FsSys, Sys } {
+    provide { std.sys.Host, std.sys.FsSys, sk.Lib } {
         let home = opening(OpenArgs { dark: true })?
         assert home.board is .None && home.theme == .Some(.Dark) && home.port == 4318
         let deck = opening(OpenArgs { dir: .Some("examples/demo-deck"), project: "demo" })?

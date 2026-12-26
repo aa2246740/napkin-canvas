@@ -34,6 +34,8 @@ test "a board the system will not let us read says which file and why" {
 }
 
 fn play_unreadable(h: Harness) needs { PlayServices } fails { Trouble } {
+    // A mode of 0 still leaves the file readable on Windows.
+    if std.os.target() is .Windows { return }
     h.ok("card.add", "", "{'kind':'note','text':'kept'}")?
     let file = "${h.root}/data/projects/deck/board.json"
     set_mode(file, 0)?

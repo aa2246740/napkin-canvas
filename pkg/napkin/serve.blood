@@ -1,7 +1,7 @@
 /// `napkin serve`: the headless server, until Ctrl+C.
 namespace napkin
 
-fn server_config(args: ServeArgs) -> server.ServerConfig needs { std.sys.Fs, Sys } fails { Failure } {
+fn server_config(args: ServeArgs) -> server.ServerConfig needs { std.sys.Fs, sk.Lib } fails { Failure } {
     let workspace: Option<str> = .None
     if args.dir is .Some(dir) { workspace = .Some(existing_dir(dir)?) }
     let data_dir = ".canvas-data"
@@ -95,7 +95,7 @@ fn greet(running: server.CanvasServer, config: server.ServerConfig, boards: Opti
 }
 
 fn run_serve(args: ServeArgs)
-    needs { server.ServeServices, std.sys.FsSys, std.sys.Signals, std.sys.Stdio, Sys }
+    needs { server.ServeServices, std.sys.FsSys, std.sys.Signals, std.sys.Stdio, sk.Lib }
     fails { Failure }
 {
     let config = server_config(args)?

@@ -108,7 +108,7 @@ needs { sk.Lib, std.sys.Fs } fails { HtmlError } {
     let base = ""
     if base_dir is .Some(dir) {
         let real = canonicalize(dir)?
-        if !real.starts_with("/") { fail HtmlError.InvalidBasePath(real) }
+        if !is_absolute_base(real) { fail HtmlError.InvalidBasePath(real) }
         base = url_of_path(real)
         if !base.ends_with("/") { base.push("/") }
     }
@@ -118,7 +118,7 @@ needs { sk.Lib, std.sys.Fs } fails { HtmlError } {
 
 priv fn from_canonical(mut e: Engine, move path: str, move html: str, move revision: str, viewport: [u32; 2], scale: f32) -> ArtboardDoc
 needs { sk.Lib, std.sys.Fs } fails { HtmlError } {
-    if !path.starts_with("/") { fail HtmlError.InvalidBasePath(path) }
+    if !is_absolute_base(path) { fail HtmlError.InvalidBasePath(path) }
     let base = url_of_path(path)
     ArtboardDoc.build(mut e, .Some(path), move html, move revision, move base, viewport, scale)
 }
@@ -365,6 +365,13 @@ priv fn validate_viewport(viewport: [u32; 2], scale: f32) fails { HtmlError } {
     if viewport[0] == 0 || viewport[1] == 0 || !scale.is_finite() || scale <= 0.0 {
         fail HtmlError.InvalidViewport { width: viewport[0], height: viewport[1], scale }
     }
+}
+
+/// A path a `file://` base can be built from: `/...`, `\...`, `C:\...`, `C:/...` or `\\server\share`.
+priv fn is_absolute_base(path: str) -> bool {
+    if path.len() == 0 { return false }
+    if path.byte(0) == '/' || path.byte(0) == '\\' { return true }
+    path.len() >= 3 && std.text.is_ascii_alpha(path.byte(0)) && path.byte(1) == ':' && (path.byte(2) == '/' || path.byte(2) == '\\')
 }
 
 priv fn canonicalize(path: str) -> str needs { std.sys.Fs } fails { HtmlError } {

@@ -183,11 +183,20 @@ test "symlinked artboards are discovered, symlinked directories are not followed
             let deck: str = join_path(root, "deck")
             write(join_path(root, "outside/real.html"), "<title>Linked</title>")?
             std.sys.Fs.make_dir_all(deck)?
-            std.sys.Fs.symlink(join_path(root, "outside/real.html"), join_path(deck, "linked.html"))?
-            std.sys.Fs.symlink(join_path(root, "outside"), join_path(deck, "folder"))?
-            let boards = discover_artboards(deck)?
-            assert summary(boards) == ["1:linked.html"]
-            assert boards[0].title == "Linked"
+            let linked = false
+            try {
+                std.sys.Fs.symlink(join_path(root, "outside/real.html"), join_path(deck, "linked.html"))?
+                std.sys.Fs.symlink(join_path(root, "outside"), join_path(deck, "folder"))?
+                linked = true
+            } catch {
+                std.sys.IoError { .. } => {}
+            }
+            if !(std.os.target() is .Windows) { assert linked }
+            if linked {
+                let boards = discover_artboards(deck)?
+                assert summary(boards) == ["1:linked.html"]
+                assert boards[0].title == "Linked"
+            }
         })?
     }
 }
@@ -556,7 +565,45 @@ test "a framed page is part of the artboard around it" {
     }
 }
 
+test "a drive, a share and a backslash are absolute, and one folder does not contain the next" {
+    assert is_absolute_path("C:\\board\\a.html") && is_absolute_path("C:/board/a.html") && is_absolute_path("\\\\server\\share\\a.html")
+    assert !is_absolute_path("board/a.html") && !is_absolute_path("C:relative")
+    assert normalize_path("C:\\board\\sub\\..\\a.html") == "C:/board/a.html"
+    assert normalize_path("\\\\server\\share\\a\\..\\b.html") == "//server/share/b.html"
+    assert normalize_path("/a/../b") == "/b" && normalize_path("a/../../b") == "../b"
+    assert path_starts_with("C:\\board\\a.html", "C:\\board") && !path_starts_with("C:\\board2\\a.html", "C:\\board")
+    assert path_starts_with("C:/board/sub/a", "C:\\board")
+    assert components_below("C:\\board", "C:\\board\\sub\\a.html") == .Some(["sub", "a.html"])
+    assert resolve_local_ref("/deck", "C:/board/a.png") == .Some("C:/board/a.png")
+    assert resolve_local_ref("/deck", "file:///C:/board/a.png") == .Some("C:/board/a.png")
+    assert resolve_local_ref("/deck", "art/a.png") == .Some("/deck/art/a.png")
+}
+
+test "a protocol-relative url is never a file, and a file url keeps its host" {
+    assert resolve_local_ref("/deck", "//cdn.example.com/a.png").is_none()
+    assert extract_css_assets("/deck/a.css", ".a { background: url(//cdn.example.com/a.png) }").is_empty()
+    assert extract_linked_assets("/deck/a.html", "<img src=\"//cdn.example.com/a.png\">").is_empty()
+    assert resolve_local_ref("/deck", "file:///C:/board/a.png") == .Some("C:/board/a.png")
+    assert resolve_local_ref("/deck", "file://localhost/C:/board/a.png") == .Some("C:/board/a.png")
+    assert resolve_local_ref("/deck", "file://LOCALHOST/C:/board/a.png") == .Some("C:/board/a.png")
+    assert resolve_local_ref("/deck", "file://server/share/a.png") == .Some("//server/share/a.png")
+    assert resolve_local_ref("/deck", "file://server/share/a%20b.png?x#y") == .Some("//server/share/a b.png")
+    assert resolve_local_ref("/deck", "\\\\server\\share\\a.png") == .Some("//server/share/a.png")
+}
+
+test "a windows bell has no ear, so the watcher asks it on every tick" {
+    if !(std.os.target() is .Windows) { return }
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live, std.sys.Poll.Live, std.os.Libc, FsEvents } {
+        std.r#test.with_temp_dir("watch-deaf", { dir: str =>
+            let bell: Bell = Bell.open(dir)?
+            defer Bell.close(move bell)
+            assert bell.is_deaf()
+        })?
+    }
+}
+
 test "a bell rings for a saved file, for a call, and not by itself" {
+    if std.os.target() is .Windows { return }
     provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live, std.sys.Poll.Live, std.os.Libc, FsEvents } {
         std.r#test.with_temp_dir("watch-bell", { dir: str =>
             let root: str = temp_root(dir)?

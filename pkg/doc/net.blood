@@ -80,13 +80,27 @@ priv fn short_url(url: str) -> str {
     "${start_of(url, 96)}…"
 }
 
-/// `file://` URL of an absolute path.
+priv fn slash_path(path: str) -> str { path.replace("\\", "/") }
+
+priv fn drive_path(path: str) -> bool {
+    path.len() >= 2 && std.text.is_ascii_alpha(path.byte(0)) && path.byte(1) == ':' && (path.len() == 2 || path.byte(2) == '/')
+}
+
+/// `file://` URL of an absolute path. A drive becomes `file:///C:/...` and a share `file://server/share`.
 pub fn url_of_path(path: str) -> str {
-    let out = "file://"
-    for i in 0..path.len() {
-        let b = path.byte(i)
+    let slashed = slash_path(path)
+    let body = slashed.clone()
+    let prefix = "file://"
+    if slashed.starts_with("//") {
+        prefix = "file:"
+    } else if drive_path(slashed) {
+        body = "/$slashed"
+    }
+    let out = prefix
+    for i in 0..body.len() {
+        let b = body.byte(i)
         let plain = b > ' ' && b < 127 && b != '"' && b != '#' && b != '<' && b != '>' && b != '?' && b != '`'
-            && b != '{' && b != '}' && b != '%' && b != '\\'
+            && b != '{' && b != '}' && b != '%'
         if plain { out.push_byte(b) } else {
             out.push_byte('%')
             out.push_byte("0123456789ABCDEF".byte((b >> 4).to_u64()))
@@ -96,11 +110,19 @@ pub fn url_of_path(path: str) -> str {
     out
 }
 
+/// `/C:/...` from a `file:///` URL is the drive path `C:/...`.
+priv fn drive_url_path(path: str) -> bool {
+    path.len() >= 3 && path.byte(0) == '/' && std.text.is_ascii_alpha(path.byte(1)) && path.byte(2) == ':' && (path.len() == 3 || path.byte(3) == '/')
+}
+
 /// The path of a `file:` URL, percent-decoded and without its query and fragment.
 pub fn path_of_url(url: str) -> Option<str> {
     let u = std.url.parse(url) catch { _ => return .None }
-    if u.scheme != "file" || (u.host != "" && u.host != "localhost") { return .None }
-    try { .Some(percent_decode(u.path).into_str()?) } catch { _ => .None }
+    if u.scheme != "file" { return .None }
+    let decoded: str = try { percent_decode(u.path).into_str()? } catch { _ => return .None }
+    if u.host != "" && u.host != "localhost" { return .Some("//${u.host}$decoded") }
+    if drive_url_path(decoded) { return .Some(decoded[1..decoded.len()].clone()) }
+    .Some(decoded)
 }
 
 /// Whether `u` starts with `data:`. A name like `Ёжик.png` has a letter across its fifth byte.

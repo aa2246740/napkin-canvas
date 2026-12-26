@@ -1,7 +1,7 @@
 namespace napkin
 
 test "serve defaults and folders" {
-    provide { std.sys.Host, Sys } {
+    provide { std.sys.Host, sk.Lib } {
         let .Serve(args) = typed(["serve"])? else { fail failure("unexpected") }
         assert args.dir is .None && args.host == "127.0.0.1" && args.port == 4318 && args.project == "default"
         assert args.token is .None && !args.allow_insecure_no_auth && args.allowed_origins.is_empty() && args.public_url is .None
@@ -22,7 +22,7 @@ test "serve defaults and folders" {
 }
 
 test "the server gets a clean address and clean origins" {
-    provide { std.sys.Host, Sys } {
+    provide { std.sys.Host, sk.Lib } {
         let config = server_config(ServeArgs {
             token: .Some(" secret-tok-42 "),
             allow_insecure_no_auth: true,

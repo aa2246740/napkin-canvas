@@ -11,7 +11,7 @@ fn listed(folder: str, opens: u32) -> model.BoardRecord {
 }
 
 test "a board is opened by name only when one board has it" {
-    provide { std.sys.Host, std.sys.FsSys, Sys } {
+    provide { std.sys.Host, std.sys.FsSys, sk.Lib } {
         let here = std.sys.cwd()?
         let name = std.text.upper(file_name(here))
         let known: Vec<model.BoardRecord> = [listed(here, 1), listed("/nowhere/deck", 1)]

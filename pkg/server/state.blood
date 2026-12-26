@@ -92,7 +92,7 @@ fn AppState.open(given: ServerConfig) -> AppState needs { std.sys.Env, std.sys.F
         worker: DocWorkers.new(MAX_DOC_WORKERS),
         guard: move guard,
         workspace,
-        home: std.sys.Env.var("HOME") ?? "",
+        home: model.home_dir() ?? "",
         watching: move watching,
         stop: web.Stop.new(),
         started_at_ms: model.now_ms(),

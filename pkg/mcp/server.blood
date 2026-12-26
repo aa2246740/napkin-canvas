@@ -23,7 +23,8 @@ priv const SHUTDOWN_GRACE_NS: u64 = 5_000_000_000
 priv const IDLE_WAIT_NS: u64 = 3_600_000_000_000
 
 /// What reaching a canvas server takes. `std.sys.Env` is left out on purpose: its host layer
-/// cannot be reached from a forked task.
+/// cannot be reached from a forked task. A large HTTPS body asks `sk.Lib` for the temp directory
+/// instead, and that service is shareable.
 pub bundle Transport = { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Fs, std.sys.Process }
 
 /// A JSON-RPC error response.
@@ -324,7 +325,7 @@ priv fn McpServer.begin(mut s: McpServer, message: std.json.Value) -> Step {
 }
 
 // The `CallToolResult` of one forwarded call.
-priv fn run_call(client: CanvasClient, call: Call, stop: web.Stop) -> std.json.Value needs { Transport } {
+priv fn run_call(client: CanvasClient, call: Call, stop: web.Stop) -> std.json.Value needs { Transport, sk.Lib } {
     try {
         format_tool_result(perform(client, call.op, call.project, call.agent, call.arguments, stop)?)
     } catch {
@@ -334,7 +335,7 @@ priv fn run_call(client: CanvasClient, call: Call, stop: web.Stop) -> std.json.V
 
 /// Handles one message (or batch) and returns the response to write, or `.None` for
 /// notifications and stray responses. A forwarded call blocks; progress is not reported.
-pub fn McpServer.handle(mut s: McpServer, request: std.json.Value) -> Option<std.json.Value> needs { Transport } {
+pub fn McpServer.handle(mut s: McpServer, request: std.json.Value) -> Option<std.json.Value> needs { Transport, sk.Lib } {
     let message = sorted(request)
     let batch = message.is_array()
     if batch && message.len() == 0 {
@@ -522,7 +523,7 @@ priv fn drop_running(move r: Running) {
 }
 
 priv fn work(jobs: std.sync.Channel<Job>, events: std.sync.Channel<Event>, calls: std.sync.Shared<std.sync.Mutex<Calls>>)
-    needs { Transport }
+    needs { Transport, sk.Lib }
 {
     loop (_n: u64 = 0) {
         let job = try { jobs.recv()? } catch { std.sync.ChannelClosed { .. } => break }
@@ -542,7 +543,7 @@ priv fn work(jobs: std.sync.Channel<Job>, events: std.sync.Channel<Event>, calls
 /// `notifications/cancelled` abandons the matching call, which then gets no response. Returns
 /// once `events` has said `Eof` and in-flight calls have answered or run out of grace.
 pub fn serve(mut server: McpServer, events: std.sync.Channel<Event>)
-    needs { Transport, std.sys.Stdio, std.tasks.Tasks }
+    needs { Transport, sk.Lib, std.sys.Stdio, std.tasks.Tasks }
     fails { McpError }
 {
     let jobs: std.sync.Channel<Job> = std.sync.Channel.new(0)
@@ -739,7 +740,7 @@ priv fn read_stdin(events: std.sync.Channel<Event>) needs { std.sys.Stdio } {
 /// `default_agent` (else `NAPKIN_AGENT`) names this agent when a call passes none;
 /// `NAPKIN_PROJECT` sets the default project and `NAPKIN_TOKEN` an optional bearer token.
 pub fn run_stdio(base_url: str, default_agent: Option<str>)
-    needs { Transport, std.sys.Env, std.sys.Stdio, std.tasks.Tasks }
+    needs { Transport, sk.Lib, std.sys.Env, std.sys.Stdio, std.tasks.Tasks }
     fails { McpError }
 {
     run_stdio_with_token(base_url, default_agent, canvas_token_from_env())?
@@ -747,7 +748,7 @@ pub fn run_stdio(base_url: str, default_agent: Option<str>)
 
 /// [[run_stdio]] with an explicit bearer `token` (falling back to `NAPKIN_TOKEN` when `.None`).
 pub fn run_stdio_with_token(base_url: str, default_agent: Option<str>, token: Option<str>)
-    needs { Transport, std.sys.Env, std.sys.Stdio, std.tasks.Tasks }
+    needs { Transport, sk.Lib, std.sys.Env, std.sys.Stdio, std.tasks.Tasks }
     fails { McpError }
 {
     let agent = default_agent.clone()
@@ -772,7 +773,7 @@ pub fn run_stdio_with_token(base_url: str, default_agent: Option<str>, token: Op
 
 /// The `napkin mcp` entry point.
 pub fn run(base_url: str, default_agent: Option<str>, token: Option<str>)
-    needs { Transport, std.sys.Env, std.sys.Stdio, std.tasks.Tasks }
+    needs { Transport, sk.Lib, std.sys.Env, std.sys.Stdio, std.tasks.Tasks }
     fails { McpError }
 {
     run_stdio_with_token(base_url, default_agent, token)?
